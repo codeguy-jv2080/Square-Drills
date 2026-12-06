@@ -1,6 +1,6 @@
 # Square Drills for Android
 
-Version **1.0.1** — local square-color and notation practice, extracted from Chess Tools with independent storage.
+Version **1.0.2** — local square-color and notation practice, extracted from Chess Tools with independent storage.
 
 - Application ID and namespace: `com.codeguy.squaredrills`.
 - Android 8.0 (API 26) or newer.
@@ -11,7 +11,7 @@ The installed application works offline. It bundles the drill's HTML/CSS/JavaScr
 
 ## Practice
 
-Square Drills opens directly into the drill. Color is always required. The prompt can show Algebraic, White descriptive, Black descriptive, or Random; the notation supplied in the prompt is hidden from the answers and excluded from scoring. Required answers offers All fields, Color + White descriptive, Color + Algebraic, and Custom. Custom with no notation selected is color-only practice.
+Square Drills opens directly into the drill. Color is always required. The prompt can show Algebraic, White descriptive, Black descriptive, or Random; the notation supplied in the prompt is hidden from the answers and excluded from scoring. Required answers offers All fields, Color + White descriptive, Color + Black descriptive, Color + Algebraic, and Custom. Custom with no notation selected is color-only practice.
 
 The [main guide's seven practical recipes](../README.md#how-to-set-up-each-drill) provide exact settings, examples, and timed/untimed instructions:
 

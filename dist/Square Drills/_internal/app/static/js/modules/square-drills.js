@@ -69,7 +69,7 @@
   function restore(saved) {
     if (!saved || typeof saved !== "object") return false;
     state.remember = saved.remember !== false;
-    if (["all", "white", "algebraic", "custom"].includes(saved.answerMode)) state.answerMode = saved.answerMode;
+    if (["all", "white", "black", "algebraic", "custom"].includes(saved.answerMode)) state.answerMode = saved.answerMode;
     if (["algebraic", "white", "black", "random"].includes(saved.promptMode)) state.promptMode = saved.promptMode;
     for (const key of ["algebraic", "white", "black"]) {
       if (typeof saved.custom?.[key] === "boolean") state.custom[key] = saved.custom[key];

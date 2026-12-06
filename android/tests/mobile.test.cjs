@@ -139,6 +139,7 @@ async function open(platform, store = storage(), options = {}) {
 const modeCases = [
   { mode: 'all', selected: [...fields] },
   { mode: 'white', selected: ['color', 'white'] },
+  { mode: 'black', selected: ['color', 'black'] },
   { mode: 'algebraic', selected: ['color', 'algebraic'] },
   ...Array.from({ length: 8 }, (_, mask) => ({ mode: 'custom', mask,
     selected: ['color', ...notation.filter((_, i) => mask & (1 << i))] })),
@@ -208,7 +209,7 @@ for (const platform of Object.keys(roots)) {
     assert.equal(a.el('sdAnswerMode').value, 'all');
     assert.ok([...a.el('sdCustom').querySelectorAll('input')].every(input => input.checked));
     assert.deepEqual([...a.el('sdAnswerMode').options].map(x => x.textContent.trim()),
-      ['All fields', 'Color + White descriptive', 'Color + Algebraic', 'Custom']);
+      ['All fields', 'Color + White descriptive', 'Color + Black descriptive', 'Color + Algebraic', 'Custom']);
     assert.deepEqual([...a.el('sdCustom').querySelectorAll('input[type=checkbox]')].map(x => x.value).sort(), [...notation].sort());
     assert.equal(a.d.querySelector('[id^="ccd"], [id^="inv"], [id*="Reveal"], [id*="reveal"]'), null);
     for (const script of a.d.querySelectorAll('script[src]')) {
@@ -226,6 +227,122 @@ for (const platform of Object.keys(roots)) {
     a.press('themeLight'); await a.settle(); assert.equal(a.d.documentElement.dataset.theme, 'light');
     assert.equal(a.el('themeLight').getAttribute('aria-pressed'), 'true');
     assert.ok(!store.calls.some(call => /last-module/.test(call.url)));
+  });
+
+  test(platform + ': Black descriptive preset requires color and black notation and corrects incompatible prompts', async t => {
+    const a = await open(platform); t.after(() => a.close());
+    a.change('sdPromptMode', 'black'); a.change('sdAnswerMode', 'black'); await a.settle();
+    assert.equal(a.el('sdAnswerMode').selectedOptions[0].textContent, 'Color + Black descriptive');
+    assert.equal(a.el('sdPromptMode').value, 'algebraic', 'selecting black answers visibly fixes the incompatible black prompt');
+    assert.deepEqual([...a.el('sdPromptMode').options].filter(option => !option.disabled).map(option => option.value),
+      ['algebraic', 'white', 'random']);
+    assert.equal(a.el('sdCustom').hidden, true);
+    a.press('sdNext'); await a.settle();
+    assertFreshFields(a, ['color', 'black']);
+    a.change('sdPromptMode', 'white'); await a.settle();
+    assert.equal(a.state().shownPrompt.format, 'white');
+    assert.equal(a.el('sdPrompt').textContent, expected(a.state().current).white);
+    assertFreshFields(a, ['color', 'black']);
+    a.change('sdPromptMode', 'black'); await a.settle();
+    assert.equal(a.el('sdPromptMode').value, 'algebraic');
+    assert.equal(a.state().shownPrompt.format, 'algebraic');
+    const seen = new Set();
+    for (const endpoint of [0, 0.999999]) {
+      a.w.Math.random = () => endpoint;
+      a.change('sdPromptMode', 'random'); await a.settle();
+      seen.add(a.state().shownPrompt.format);
+      assertFreshFields(a, ['color', 'black']);
+    }
+    assert.deepEqual([...seen].sort(), ['algebraic', 'white']);
+    assert.equal(a.state().attempts, 0, 'mode and prompt changes never grade an answer');
+  });
+
+  for (const timed of [false, true]) {
+    test(`${platform}: Black descriptive preset grades the black rank, including wrong white-perspective answers, ${timed ? 'with' : 'without'} the timer`, async t => {
+      for (const sample of [
+        { square: 'e4', color: 'white', white: 'K4', black: 'K5' },
+        { square: 'c3', color: 'black', white: 'QB3', black: 'QB6' },
+      ]) for (const correct of [true, false]) {
+        const store = storage(); let a = await open(platform, store); t.after(() => a.close());
+        a.change('sdAnswerMode', 'black'); a.change('sdPromptMode', 'algebraic');
+        a.check('sdTimerEnabled', timed); await a.settle();
+        const fixture = structuredClone(a.state());
+        fixture.cycle = [sample.square, ...fixture.cycle.filter(square => square !== sample.square)];
+        store.states['square-drills'] = fixture; a.close(); a = await open(platform, store);
+        assert.equal(a.el('sdAnswerMode').value, 'black', 'saved preset restores as black');
+        a.press('sdNext'); await a.settle();
+        assert.equal(a.state().current, sample.square); assertFreshFields(a, ['color', 'black']);
+        const response = correct ? sample.black : sample.white;
+        a.press(colorButton(sample.color)); a.key('black', response.slice(0, -1)); await a.settle();
+        assert.equal(a.state().attempts, 0, 'color plus a partial black answer waits');
+        a.key('black', response.slice(-1));
+        if (!timed) {
+          await a.settle(); assert.equal(a.state().attempts, 0, 'untimed black answers wait for Submit');
+          a.press('sdSubmit');
+        }
+        await a.settle();
+        assert.equal(a.state().attempts, 1); assert.equal(a.state().correct, Number(correct));
+        assert.equal(a.state().sessionResults[sample.square], correct);
+        if (timed && correct) {
+          assert.equal(a.state().index, 2); assert.equal(a.state().locked, false);
+          assertFreshFields(a, ['color', 'black']);
+        } else {
+          assert.equal(a.state().current, sample.square); assert.equal(a.state().locked, true);
+          assert.equal(a.el('sdBlack').value, response);
+          assert.equal(a.el('sdColor').value, sample.color);
+          assert.doesNotMatch(a.el('sdFeedback').textContent, /White descriptive:/);
+          if (correct) assert.match(a.el('sdFeedback').textContent, /^Correct/);
+          else assertMissedAnswer(a, 'black', sample);
+        }
+        a.close();
+      }
+    });
+  }
+
+  test(platform + ': saved Black descriptive mode preserves unfinished, checked, and completed fixed sessions', async t => {
+    const store = storage(); let a = await open(platform, store); t.after(() => a.close());
+    a.change('sdAnswerMode', 'black'); a.change('sdPromptMode', 'white');
+    a.check('sdTimerEnabled', true); a.press('sdNext'); await a.settle();
+    const first = a.state().current, firstAnswer = expected(first);
+    a.press(colorButton(firstAnswer.color)); a.key('black', firstAnswer.black.slice(0, -1)); await a.settle();
+    const unfinished = structuredClone(a.state()); a.close(); a = await open(platform, store);
+    assert.equal(a.el('sdAnswerMode').value, 'black'); assert.equal(a.el('sdPromptMode').value, 'white');
+    assert.equal(a.el('sdTimerEnabled').checked, true);
+    assert.equal(a.state().sessionVersion, 2); assert.equal(a.state().current, first);
+    assert.deepEqual(a.state().cycle, unfinished.cycle); assert.deepEqual(a.state().sessionResults, {});
+    assert.equal(a.el('sdBlack').value, firstAnswer.black.slice(0, -1));
+    assert.equal(a.el('sdColor').value, firstAnswer.color); assert.equal(a.state().attempts, 0);
+    a.key('black', firstAnswer.black.slice(-1)); await a.settle();
+    assert.equal(a.state().index, 2); assert.equal(a.state().attempts, 1); assert.equal(a.state().correct, 1);
+    const second = a.state().current, secondAnswer = expected(second);
+    answer(a, { ...secondAnswer, black: secondAnswer.white }, ['color', 'black']); await a.settle();
+    assert.equal(a.state().locked, true); assertMissedAnswer(a, 'black', secondAnswer);
+    const checked = structuredClone(a.state()); a.close(); a = await open(platform, store);
+    assert.equal(a.el('sdAnswerMode').value, 'black'); assert.equal(a.state().current, second);
+    assert.equal(a.state().attempts, 2); assert.equal(a.state().correct, 1);
+    assert.deepEqual(a.state().sessionResults, checked.sessionResults);
+    assert.equal(a.el('sdBlack').value, secondAnswer.white); assertMissedAnswer(a, 'black', secondAnswer);
+
+    const completed = structuredClone(checked);
+    completed.sessionResults = Object.fromEntries(completed.cycle.map((square, index) => [square, index % 2 === 0]));
+    completed.index = 64; completed.current = completed.cycle[63];
+    completed.completed = true; completed.locked = true; completed.attempts = 64; completed.correct = 32;
+    const finalAnswer = expected(completed.current);
+    completed.shownPrompt = { format: 'white', text: finalAnswer.white, label: 'White descriptive' };
+    completed.answers = { color: finalAnswer.color, algebraic: '', white: '', black: finalAnswer.white };
+    completed.results = null; completed.timerElapsed = 4312;
+    a.close(); store.states['square-drills'] = completed; a = await open(platform, store);
+    assert.equal(a.el('sdAnswerMode').value, 'black'); assert.equal(a.el('sdPromptMode').value, 'white');
+    assert.equal(a.el('sdSessionResults').hidden, false);
+    assert.equal(a.el('sdSessionAttempts').textContent, '64'); assert.equal(a.el('sdSessionCorrect').textContent, '32');
+    assert.equal(a.el('sdSessionIncorrect').textContent, '32'); assert.equal(a.el('sdSessionAccuracy').textContent, '50%');
+    assert.equal(a.el('sdBlack').value, finalAnswer.white); assertMissedAnswer(a, 'black', finalAnswer);
+    assert.equal(a.el('sdNext').disabled, true); assert.equal(a.el('sdReset').disabled, true);
+    a.enter(); a.press('sdNext'); await a.advance(1000); await a.w.ChessTools.flush();
+    assert.equal(a.state().completed, true); assert.equal(a.state().index, 64);
+    assert.equal(a.state().current, completed.current); assert.equal(a.state().attempts, 64);
+    assert.deepEqual(a.state().cycle, completed.cycle); assert.deepEqual(a.state().sessionResults, completed.sessionResults);
+    assert.equal(a.el('sdTimer').textContent, '00:04.3');
   });
 
   test(platform + ': Light/Dark controls are above notation, selectable, and independent of the notation keypad', async t => {

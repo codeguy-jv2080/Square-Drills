@@ -98,7 +98,8 @@ def smoke_test() -> dict:
     import webview  # Verify the packaged desktop dependency without opening it.
     assert callable(webview.create_window)
     for relative in ("index.html", "js/app.js", "js/modules/square-drills-core.js",
-                     "js/modules/square-drills.js", "css/app.css", "css/square-drills.css"):
+                     "js/modules/square-drills.js", "css/app.css", "css/square-drills.css",
+                     "icons/square-drills.png", "icons/square-drills.ico"):
         if not (backend.STATIC_DIR / relative).is_file():
             raise RuntimeError(f"Packaged asset missing: {relative}")
     original = backend.database
@@ -177,6 +178,7 @@ def main() -> None:
         close_guard = SaveBeforeClose(window)
         window.events.closing += close_guard.request_close
         webview.start(debug=False, gui="edgechromium", private_mode=True,
+                      icon=str(backend.STATIC_DIR / "icons" / "square-drills.ico"),
                       storage_path=str(webview_data_dir()))
     finally:
         server.should_exit = True

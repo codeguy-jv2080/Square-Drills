@@ -14,5 +14,6 @@ exe = EXE(
     pyz, a.scripts, [], exclude_binaries=True, name="Square Drills",
     debug=False, bootloader_ignore_signals=False, strip=False, upx=True,
     console=False, version=str(project_root / "packaging" / "version_info.txt"),
+    icon=str(project_root / "app" / "static" / "icons" / "square-drills.ico"),
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=True, name="Square Drills")

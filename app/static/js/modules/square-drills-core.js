@@ -39,6 +39,7 @@
   function normalizeDesc(value) { return String(value || "").trim().toUpperCase().replace(/\s+/g, ""); }
   function selectedFields(answerMode, custom = {}) {
     if (answerMode === "white") return ["color", "white"];
+    if (answerMode === "black") return ["color", "black"];
     if (answerMode === "algebraic") return ["color", "algebraic"];
     if (answerMode === "custom") return ["color", ...notations.filter((key) => custom[key] === true)];
     return ["color", ...notations];

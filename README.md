@@ -1,6 +1,6 @@
 # Square Drills
 
-Version **1.0.1** — standalone square-color and chess-notation practice for Windows portable and Android.
+Version **1.0.2** — standalone square-color and chess-notation practice for Windows portable and Android.
 
 Square Drills is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and
 [COPYRIGHT](COPYRIGHT). Both documents are included in the Windows portable
@@ -23,6 +23,7 @@ One square is one question. **Color is always required**, including in Custom mo
 | --- | --- |
 | All fields | Color, Algebraic, White descriptive, Black descriptive |
 | Color + White descriptive | Color and White descriptive |
+| Color + Black descriptive | Color and Black descriptive |
 | Color + Algebraic | Color and Algebraic |
 | Custom | Color, plus any combination of the three notation fields |
 
@@ -87,10 +88,9 @@ With the timer on, completing color and the descriptive file/rank pair checks au
 
 #### 4. Enter Black descriptive from algebraic
 
-1. Set **Required answers → Custom**.
-2. Check **Black descriptive** only; uncheck **Algebraic** and **White descriptive**.
-3. Set **Prompt shows → Algebraic** last.
-4. Select the color and enter the Black descriptive answer.
+1. Set **Required answers → Color + Black descriptive**.
+2. Set **Prompt shows → Algebraic** last.
+3. Select the color and enter the Black descriptive answer.
 
 For an `e4` prompt, answer **Light** and `K5`.
 
